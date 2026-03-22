@@ -15,6 +15,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import com.example.demo.entity.AllowedUser;
+import com.example.demo.repository.AllowedUserRepository;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -42,31 +44,76 @@ public class AuthController {
     @Autowired
     EmailService emailService;
 
+    @Autowired
+    AllowedUserRepository allowedUserRepository;
+
     @PostMapping("/login")
     public ResponseEntity<?> authenticateUser(@RequestBody Map<String, String> loginRequest) {
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(loginRequest.get("email"), loginRequest.get("password")));
+                new UsernamePasswordAuthenticationToken(loginRequest.get("employeeId"), loginRequest.get("password")));
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = jwtUtils.generateJwtToken(authentication);
 
         UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
 
-        return ResponseEntity.ok(Map.of("token", jwt, "email", userDetails.getEmail()));
+        boolean isAdmin = userDetails.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+        return ResponseEntity.ok(Map.of(
+                "token", jwt,
+                "email", userDetails.getEmail() != null ? userDetails.getEmail() : "",
+                "employeeId", userDetails.getUsername(),
+                "isAdmin", isAdmin));
+    }
+
+    @PostMapping("/verify-employee")
+    public ResponseEntity<?> verifyEmployee(@RequestBody Map<String, String> request) {
+        String employeeId = request.get("employeeId");
+        if (employeeId == null || employeeId.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Employee ID is required."));
+        }
+
+        Optional<AllowedUser> allowedUserOpt = allowedUserRepository.findByEmployeeId(employeeId);
+        if (allowedUserOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    "Employee ID not authorized. Please wait for Admin to upload the database."));
+        }
+
+        return ResponseEntity.ok(Map.of("message", "Employee ID verified."));
     }
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
+        String employeeId = request.get("employeeId");
+        String inputEmail = request.get("email");
 
-        // Find or create user
-        User user = userRepository.findByEmail(email).orElseGet(() -> {
+        if (employeeId == null || employeeId.trim().isEmpty() || inputEmail == null || inputEmail.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Employee ID and Email are required."));
+        }
+
+        boolean isAdmin = false;
+
+        Optional<AllowedUser> allowedUserOpt = allowedUserRepository.findByEmployeeId(employeeId);
+        if (allowedUserOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    "Employee ID not authorized for registration. Please wait for Admin to upload the database."));
+        }
+
+        boolean finalIsAdmin = isAdmin;
+        User user = userRepository.findByEmployeeId(employeeId).orElseGet(() -> {
             User newUser = new User();
-            newUser.setEmail(email);
+            newUser.setEmployeeId(employeeId);
+            newUser.setEmail(inputEmail);
+            newUser.setAdmin(finalIsAdmin);
             // set a random password for new user, they will reset it
             newUser.setPassword(encoder.encode(UUID.randomUUID().toString()));
             return userRepository.save(newUser);
         });
+
+        // Ensure the newly provided email is saved to the user record
+        user.setEmail(inputEmail);
+        userRepository.save(user);
 
         // Invalidate old tokens
         tokenRepository.deleteByUser(user);
@@ -78,6 +125,8 @@ public class AuthController {
         token.setUser(user);
         token.setExpiryDate(LocalDateTime.now().plusHours(24));
         tokenRepository.save(token);
+
+        System.out.println("DEBUG GENERATED TOKEN: " + tokenStr);
 
         try {
             emailService.sendPasswordResetEmail(user.getEmail(), tokenStr);

@@ -21,8 +21,12 @@ public class UserDetailsImpl implements UserDetails {
     }
 
     public static UserDetailsImpl build(User user) {
-        List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
-        return new UserDetailsImpl(user.getId(), user.getEmail(), user.getPassword(), authorities);
+        List<GrantedAuthority> authorities = new java.util.ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+        if (user.isAdmin()) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        return new UserDetailsImpl(user.getId(), user.getEmployeeId(), user.getPassword(), authorities);
     }
 
     public Long getId() {

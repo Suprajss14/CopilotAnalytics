@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router-dom';
 
 const Login = () => {
     const [isForgotPassword, setIsForgotPassword] = useState(false);
+    const [forgotStep, setForgotStep] = useState(1);
+    const [employeeId, setEmployeeId] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -20,11 +22,31 @@ const Login = () => {
         setError('');
         setLoading(true);
         try {
-            const res = await axios.post('http://localhost:8080/api/auth/login', { email, password });
-            login(res.data.token, res.data.email);
-            navigate('/');
+            const res = await axios.post('http://localhost:8080/api/auth/login', { employeeId, password });
+            login(res.data.token, res.data.email, res.data.employeeId, res.data.isAdmin);
+            if (res.data.isAdmin) {
+                navigate('/admin');
+            } else {
+                navigate('/');
+            }
         } catch (err) {
             setError(err.response?.data?.error || 'Invalid credentials');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleVerifyEmployee = async (e) => {
+        e.preventDefault();
+        setError('');
+        setMsg('');
+        setLoading(true);
+        try {
+            const res = await axios.post('http://localhost:8080/api/auth/verify-employee', { employeeId });
+            setMsg(res.data.message);
+            setForgotStep(2);
+        } catch (err) {
+            setError(err.response?.data?.error || 'Verification failed');
         } finally {
             setLoading(false);
         }
@@ -36,7 +58,7 @@ const Login = () => {
         setMsg('');
         setLoading(true);
         try {
-            const res = await axios.post('http://localhost:8080/api/auth/forgot-password', { email });
+            const res = await axios.post('http://localhost:8080/api/auth/forgot-password', { employeeId, email });
             setMsg(res.data.message);
         } catch (err) {
             console.error("FORGOT PASSWORD ERROR:", err);
@@ -90,22 +112,22 @@ const Login = () => {
                     {!isForgotPassword ? (
                         <form className="space-y-7" onSubmit={handleLogin}>
                             <div>
-                                <label htmlFor="email" className="block text-xs font-bold text-gray-600 tracking-wide uppercase mb-2">
-                                    Corporate Email address
+                                <label htmlFor="employeeId" className="block text-xs font-bold text-gray-600 tracking-wide uppercase mb-2">
+                                    Employee ID
                                 </label>
                                 <div className="mt-1 relative rounded-xl shadow-sm">
                                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                         <Mail className="h-5 w-5 text-gray-400" />
                                     </div>
                                     <input
-                                        id="email"
-                                        name="email"
-                                        type="email"
+                                        id="employeeId"
+                                        name="employeeId"
+                                        type="text"
                                         required
                                         className="block w-full pl-11 py-3 border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-primary-500 text-sm bg-gray-50 hover:bg-white focus:bg-white transition-all text-gray-900 font-semibold placeholder-gray-400"
-                                        placeholder="you@company.com"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
+                                        placeholder="e.g. EMP123"
+                                        value={employeeId}
+                                        onChange={(e) => setEmployeeId(e.target.value)}
                                     />
                                 </div>
                             </div>
@@ -118,7 +140,7 @@ const Login = () => {
                                     <div className="text-sm">
                                         <button
                                             type="button"
-                                            onClick={() => { setIsForgotPassword(true); setError(''); setMsg(''); }}
+                                            onClick={() => { setIsForgotPassword(true); setForgotStep(1); setError(''); setMsg(''); }}
                                             className="font-medium text-primary-600 hover:text-primary-500 transition-colors"
                                         >
                                             Forgot your password?
@@ -154,30 +176,56 @@ const Login = () => {
                             </div>
                         </form>
                     ) : (
-                        <form className="space-y-7" onSubmit={handleForgot}>
+                        <form className="space-y-7" onSubmit={forgotStep === 1 ? handleVerifyEmployee : handleForgot}>
                             <p className="text-sm text-gray-600 mb-4">
-                                Enter your email address below and we'll send you a link to reset your password.
+                                {forgotStep === 1
+                                    ? "Enter your Employee ID below to verify your account."
+                                    : "Employee ID verified! Now enter your associated Corporate Email address to receive the password reset link."}
                             </p>
-                            <div>
-                                <label htmlFor="email" className="block text-xs font-bold text-gray-600 tracking-wide uppercase mb-2">
-                                    Corporate Email address
-                                </label>
-                                <div className="mt-1 relative rounded-xl shadow-sm">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <Mail className="h-5 w-5 text-gray-400" />
+
+                            {forgotStep === 1 ? (
+                                <div>
+                                    <label htmlFor="employeeId" className="block text-xs font-bold text-gray-600 tracking-wide uppercase mb-2">
+                                        Employee ID
+                                    </label>
+                                    <div className="mt-1 relative rounded-xl shadow-sm">
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            <Activity className="h-5 w-5 text-gray-400" />
+                                        </div>
+                                        <input
+                                            id="employeeId"
+                                            name="employeeId"
+                                            type="text"
+                                            required
+                                            className="block w-full pl-11 py-3 border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-primary-500 text-sm bg-gray-50 hover:bg-white focus:bg-white transition-all text-gray-900 font-semibold placeholder-gray-400"
+                                            placeholder="e.g. EMP123"
+                                            value={employeeId}
+                                            onChange={(e) => setEmployeeId(e.target.value)}
+                                        />
                                     </div>
-                                    <input
-                                        id="email"
-                                        name="email"
-                                        type="email"
-                                        required
-                                        className="block w-full pl-11 py-3 border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-primary-500 text-sm bg-gray-50 hover:bg-white focus:bg-white transition-all text-gray-900 font-semibold placeholder-gray-400"
-                                        placeholder="you@company.com"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                    />
                                 </div>
-                            </div>
+                            ) : (
+                                <div>
+                                    <label htmlFor="email" className="block text-xs font-bold text-gray-600 tracking-wide uppercase mb-2">
+                                        Corporate Email address
+                                    </label>
+                                    <div className="mt-1 relative rounded-xl shadow-sm">
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            <Mail className="h-5 w-5 text-gray-400" />
+                                        </div>
+                                        <input
+                                            id="email"
+                                            name="email"
+                                            type="email"
+                                            required
+                                            className="block w-full pl-11 py-3 border-2 border-gray-100 rounded-xl focus:ring-0 focus:border-primary-500 text-sm bg-gray-50 hover:bg-white focus:bg-white transition-all text-gray-900 font-semibold placeholder-gray-400"
+                                            placeholder="you@company.com"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                            )}
 
                             <div>
                                 <button
@@ -185,12 +233,12 @@ const Login = () => {
                                     disabled={loading}
                                     className="w-full flex justify-center items-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-gradient-to-r from-primary-600 to-indigo-700 hover:from-primary-700 hover:to-indigo-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                    {loading ? 'Sending...' : 'Send Reset Link'}
+                                    {loading ? 'Processing...' : (forgotStep === 1 ? 'Verify Employee ID' : 'Send Reset Link')}
                                 </button>
 
                                 <button
                                     type="button"
-                                    onClick={() => { setIsForgotPassword(false); setError(''); setMsg(''); }}
+                                    onClick={() => { setIsForgotPassword(false); setForgotStep(1); setError(''); setMsg(''); }}
                                     className="w-full py-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mt-4"
                                 >
                                     &larr; Back to login

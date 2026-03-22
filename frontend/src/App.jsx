@@ -4,10 +4,19 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './components/Login';
 import ResetPassword from './components/ResetPassword';
 import Dashboard from './components/Dashboard';
+import AdminDashboard from './components/AdminDashboard';
 
 const ProtectedRoute = ({ children }) => {
-  const { token } = useAuth();
+  const { token, isAdmin } = useAuth();
   if (!token) return <Navigate to="/login" />;
+  if (isAdmin) return <Navigate to="/admin" />;
+  return children;
+};
+
+const AdminRoute = ({ children }) => {
+  const { token, isAdmin } = useAuth();
+  if (!token) return <Navigate to="/login" />;
+  if (!isAdmin) return <Navigate to="/" />;
   return children;
 };
 
@@ -20,6 +29,11 @@ const AppRoutes = () => {
         <ProtectedRoute>
           <Dashboard />
         </ProtectedRoute>
+      } />
+      <Route path="/admin" element={
+        <AdminRoute>
+          <AdminDashboard />
+        </AdminRoute>
       } />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>

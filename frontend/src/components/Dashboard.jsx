@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Calendar, CheckSquare, Send, ChevronDown, CheckCircle, Activity } from 'lucide-react';
+import { LogOut, Calendar, CheckSquare, Send, ChevronDown, CheckCircle, Activity, Shield } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 const USE_CASE_QUESTIONS = {
     "Business requirement - Story creation": {
@@ -29,10 +30,11 @@ const USE_CASE_QUESTIONS = {
 const USE_CASES = Object.keys(USE_CASE_QUESTIONS);
 
 const Dashboard = () => {
-    const { token, email, logout } = useAuth();
+    const { token, email, isAdmin, logout } = useAuth();
     const [missingDates, setMissingDates] = useState([]);
     const [selectedDate, setSelectedDate] = useState('');
     const [loadingDates, setLoadingDates] = useState(true);
+    const navigate = useNavigate();
 
     // Questions State
     const [q1Leave, setQ1Leave] = useState(''); // "Yes" or "No"
@@ -184,6 +186,15 @@ const Dashboard = () => {
                             </div>
                             <div className="flex items-center space-x-4">
                                 <span className="text-sm font-semibold tracking-wide text-gray-600 hidden sm:inline-block">{email}</span>
+                                {isAdmin && (
+                                    <button
+                                        onClick={() => navigate('/admin')}
+                                        className="inline-flex items-center px-4 py-2 border-2 border-transparent text-sm font-bold rounded-xl text-primary-700 bg-primary-50 hover:bg-primary-100 transition-all shadow-sm"
+                                    >
+                                        <Shield className="h-4 w-4 mr-2" />
+                                        Admin Panel
+                                    </button>
+                                )}
                                 <button
                                     onClick={logout}
                                     className="inline-flex items-center px-4 py-2 border-2 border-transparent text-sm font-bold rounded-xl text-gray-600 bg-gray-100/50 hover:bg-red-50 hover:text-red-700 hover:border-red-100 transition-all shadow-sm"
